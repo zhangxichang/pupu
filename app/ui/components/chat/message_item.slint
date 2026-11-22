@@ -1,0 +1,268 @@
+import { Avatar } from "../display/avatar.slint";
+import { MarkdownView } from "../markdown/markdown_view.slint";
+import { Icon, IconSet, IconDisplay } from "../../lib/lucide.slint";
+import { MessageData, MessageKind } from "../../models/chat/message.slint";
+import { AuthState } from "../../models/account/auth.slint";
+import { Theme } from "../../theme.slint";
+
+component MessageAction inherits Rectangle {
+    in property <Icon> icon;
+    in property <string> label;
+
+    callback activated;
+
+    width: 28px;
+    height: 28px;
+    border-radius: 6px;
+    background: touch.has-hover ? Theme.surface_hover : transparent;
+
+    accessible-role: button;
+    accessible-label: root.label;
+
+    IconDisplay {
+        x: (parent.width - self.width) / 2;
+        y: (parent.height - self.height) / 2;
+        icon: root.icon;
+        size: 14px;
+        stroke: Theme.text_label;
+        accessible-role: none;
+    }
+
+    fs := FocusScope {
+        focus-on-tab-navigation: false;
+    }
+
+    touch := TouchArea {
+        mouse-cursor: pointer;
+
+        clicked => {
+            fs.focus();
+            root.activated();
+        }
+    }
+
+    accessible-action-default => {
+        root.activated();
+    }
+}
+
+export component MessageItem inherits Rectangle {
+    in property <MessageData> message;
+    in property <bool> show_header: true;
+
+    callback react_requested;
+    callback reply_requested;
+    callback more_requested;
+
+    out property <bool> actions_open: row_touch.has-hover || bar_touch.has-hover;
+
+    height: content.preferred-height;
+    background: actions_open ? Theme.message_hover : transparent;
+
+    row_touch := TouchArea {
+        content := HorizontalLayout {
+            width: 100%;
+            padding-left: 16px;
+            padding-right: 16px;
+            padding-top: root.show_header ? 8px : 2px;
+            padding-bottom: root.show_header ? 8px : 2px;
+            spacing: 12px;
+            cross-axis-alignment: start;
+
+            if root.show_header: Avatar {
+                size: 38px;
+                image: AuthState.account_avatar_image;
+                show_image: root.message.is_self && AuthState.account_has_avatar;
+            }
+
+            if !root.show_header: Rectangle {
+                width: 38px;
+                height: 1px;
+            }
+
+            VerticalLayout {
+                horizontal-stretch: 1;
+                spacing: 2px;
+
+                if root.show_header: HorizontalLayout {
+                    alignment: start;
+                    spacing: 6px;
+                    cross-axis-alignment: center;
+
+                    Text {
+                        horizontal-stretch: 0;
+                        text: root.message.is_self ? AuthState.account_user_name : root.message.sender_name;
+                        font-size: 12.5px;
+                        font-weight: FontWeight.semi-bold;
+                        color: Theme.ink;
+                    }
+
+                    if root.message.is_self: Rectangle {
+                        horizontal-stretch: 0;
+                        width: 17px;
+                        height: 15px;
+                        border-radius: 4px;
+                        background: Theme.control_hover;
+
+                        Text {
+                            width: 100%;
+                            height: 100%;
+                            text: "我";
+                            font-size: 8px;
+                            font-weight: FontWeight.medium;
+                            color: Theme.text_label;
+                            horizontal-alignment: center;
+                            vertical-alignment: center;
+                        }
+                    }
+
+                    Text {
+                        horizontal-stretch: 0;
+                        text: root.message.time;
+                        font-size: Theme.font_meta;
+                        color: Theme.text_faint;
+                    }
+                }
+
+                if root.message.kind == MessageKind.Text: MarkdownView {
+                    source: root.message.content;
+                }
+
+                if root.message.kind == MessageKind.File: Rectangle {
+                    width: 240px;
+                    height: 54px;
+                    border-width: 1px;
+                    border-color: Theme.border;
+                    border-radius: 8px;
+                    background: Theme.surface_soft;
+
+                    HorizontalLayout {
+                        width: 100%;
+                        height: 100%;
+                        padding-left: 9px;
+                        padding-right: 10px;
+                        spacing: 9px;
+                        cross-axis-alignment: center;
+
+                        Rectangle {
+                            width: 32px;
+                            height: 32px;
+                            border-radius: 8px;
+                            background: Theme.surface_hover;
+
+                            IconDisplay {
+                                x: (parent.width - self.width) / 2;
+                                y: (parent.height - self.height) / 2;
+                                icon: IconSet.File;
+                                size: 15px;
+                                stroke: Theme.text_label;
+                                accessible-role: none;
+                            }
+                        }
+
+                        VerticalLayout {
+                            horizontal-stretch: 1;
+                            spacing: 2px;
+
+                            Text {
+                                text: root.message.file_name;
+                                font-size: Theme.font_preview;
+                                font-weight: FontWeight.medium;
+                                color: Theme.ink;
+                                overflow: elide;
+                                max-lines: 1;
+                            }
+
+                            Text {
+                                text: root.message.file_size;
+                                font-size: Theme.font_meta;
+                                color: Theme.text_secondary;
+                            }
+                        }
+                    }
+                }
+
+                if root.message.kind == MessageKind.Image: VerticalLayout {
+                    spacing: 4px;
+
+                    Rectangle {
+                        width: 170px;
+                        height: 108px;
+                        border-radius: 8px;
+                        clip: true;
+                        background: @linear-gradient(135deg, #d8d8de 0%, #ececf0 52%, #dfdfe5 100%);
+
+                        Rectangle {
+                            x: 14px;
+                            y: 32px;
+                            width: 104px;
+                            height: 62px;
+                            border-radius: self.height / 2;
+                            background: rgba(255, 255, 255, 0.35);
+                        }
+
+                        IconDisplay {
+                            x: 10px;
+                            y: 10px;
+                            icon: IconSet.Image;
+                            size: 14px;
+                            stroke: rgba(0, 0, 0, 0.32);
+                            accessible-role: none;
+                        }
+                    }
+
+                    if root.message.content != "": Text {
+                        text: root.message.content;
+                        font-size: Theme.font_body;
+                        color: Theme.text;
+                    }
+                }
+            }
+        }
+    }
+
+    action_bar := Rectangle {
+        x: actions_open ? root.width - 102px : -1000px;
+        y: 2px;
+        width: 92px;
+        height: 34px;
+        visible: actions_open;
+        background: Theme.surface;
+        border-width: 1px;
+        border-color: Theme.border;
+        border-radius: 8px;
+        drop-shadow-color: #00000012;
+        drop-shadow-blur: 6px;
+        drop-shadow-offset-y: 2px;
+
+        bar_touch := TouchArea {
+            HorizontalLayout {
+                width: 100%;
+                height: 100%;
+                padding-left: 3px;
+                padding-right: 3px;
+                spacing: 1px;
+                alignment: start;
+                cross-axis-alignment: center;
+
+                MessageAction {
+                    icon: IconSet.Smile;
+                    label: "添加反应";
+                    activated => { root.react_requested(); }
+                }
+
+                MessageAction {
+                    icon: IconSet.Reply;
+                    label: "回复";
+                    activated => { root.reply_requested(); }
+                }
+
+                MessageAction {
+                    icon: IconSet.Ellipsis;
+                    label: "更多";
+                    activated => { root.more_requested(); }
+                }
+            }
+        }
+    }
+}

@@ -1,0 +1,175 @@
+import { UserAvatar } from "../display/user_avatar.slint";
+import { ConversationData } from "../../models/chat/conversation.slint";
+import { GroupMemberData } from "../../models/chat/group_member.slint";
+import { Theme } from "../../theme.slint";
+
+export component DetailsPanel inherits Rectangle {
+    in property <ConversationData> conversation;
+    in property <bool> is_group: false;
+    in property <[GroupMemberData]> members;
+
+    width: Theme.details_width;
+    background: Theme.surface;
+
+    VerticalLayout {
+        width: 100%;
+        height: 100%;
+
+        Rectangle {
+            height: 56px;
+
+            HorizontalLayout {
+                width: 100%;
+                height: 100%;
+                padding-left: 16px;
+                padding-right: 10px;
+                cross-axis-alignment: center;
+
+                Text {
+                    text: root.is_group ? "群聊信息" : "聊天信息";
+                    font-size: Theme.font_item;
+                    font-weight: FontWeight.semi-bold;
+                    color: Theme.ink;
+                }
+            }
+
+            Rectangle {
+                y: parent.height - 1px;
+                width: 100%;
+                height: 1px;
+                background: Theme.border;
+            }
+        }
+
+        VerticalLayout {
+            vertical-stretch: 1;
+            padding-left: 16px;
+            padding-right: 16px;
+            padding-top: 18px;
+            padding-bottom: 16px;
+            spacing: 14px;
+
+            if root.is_group: VerticalLayout {
+                vertical-stretch: 0;
+                spacing: 6px;
+                cross-axis-alignment: center;
+
+                UserAvatar {
+                    size: 52px;
+                    group: true;
+                    show_group_badge: true;
+                    presence_border: Theme.surface;
+                }
+
+                Text {
+                    text: root.conversation.name;
+                    font-size: 14px;
+                    font-weight: FontWeight.semi-bold;
+                    color: Theme.ink;
+                }
+
+                Text {
+                    text: "\{root.conversation.member_count} 位成员";
+                    font-size: Theme.font_status;
+                    color: Theme.text_secondary;
+                }
+            }
+
+            if root.is_group: Rectangle {
+                vertical-stretch: 0;
+                height: 1px;
+                background: Theme.border;
+            }
+
+            if root.is_group: Text {
+                vertical-stretch: 0;
+                text: "成员";
+                font-size: Theme.font_meta;
+                color: Theme.text_faint;
+            }
+
+            if root.is_group: VerticalLayout {
+                vertical-stretch: 0;
+
+                for member in root.members: HorizontalLayout {
+                    height: 30px;
+                    spacing: 8px;
+                    cross-axis-alignment: center;
+
+                    UserAvatar {
+                        size: 22px;
+                        online: member.online;
+                        show_online: true;
+                        presence_border: Theme.surface;
+                    }
+
+                    Text {
+                        text: member.name;
+                        font-size: Theme.font_preview;
+                        color: Theme.text;
+                    }
+
+                    Rectangle { }
+
+                    if member.online: Text {
+                        text: "在线";
+                        font-size: Theme.font_meta;
+                        color: Theme.online;
+                    }
+                }
+            }
+
+            if !root.is_group: VerticalLayout {
+                vertical-stretch: 0;
+                spacing: 6px;
+                cross-axis-alignment: center;
+
+                UserAvatar {
+                    size: 64px;
+                }
+
+                Text {
+                    text: root.conversation.name;
+                    font-size: 18px;
+                    font-weight: FontWeight.semi-bold;
+                    color: Theme.ink;
+                }
+
+                HorizontalLayout {
+                    spacing: 4px;
+                    cross-axis-alignment: center;
+
+                    Rectangle {
+                        width: 5px;
+                        height: 5px;
+                        border-radius: self.width / 2;
+                        background: root.conversation.online ? Theme.online : Theme.text_faint;
+                    }
+
+                    Text {
+                        text: root.conversation.online ? "在线" : "离线";
+                        font-size: Theme.font_status;
+                        color: Theme.text_secondary;
+                    }
+                }
+            }
+
+            if !root.is_group: Rectangle {
+                vertical-stretch: 0;
+                height: 1px;
+                background: Theme.border;
+            }
+
+            Rectangle {
+                vertical-stretch: 1;
+            }
+        }
+    }
+
+    Rectangle {
+        x: 0;
+        width: 1px;
+        height: 100%;
+        background: Theme.border;
+    }
+}

@@ -1,0 +1,338 @@
+import { Avatar } from "../../../../components/display/avatar.slint";
+import { IconSet, IconDisplay } from "../../../../lib/lucide.slint";
+import { UserAvatar } from "../../../../components/display/user_avatar.slint";
+import { AuthState } from "../../../../models/account/auth.slint";
+import { Version } from "../../../../models/app/version.slint";
+import { ContributorData } from "../../../../models/settings/contributor.slint";
+import { Theme } from "../../../../theme.slint";
+
+component Chip inherits Rectangle {
+    in property <string> label;
+
+    width: chip_text.preferred-width + 10px;
+    height: 18px;
+    border-radius: 5px;
+    background: Theme.surface_hover;
+
+    chip_text := Text {
+        width: 100%;
+        height: 100%;
+        text: root.label;
+        font-size: Theme.font_micro;
+        color: Theme.text_label;
+        horizontal-alignment: center;
+        vertical-alignment: center;
+    }
+}
+
+component SmallButton inherits Rectangle {
+    in property <string> label;
+
+    callback clicked;
+
+    width: label_text.preferred-width + 20px;
+    height: 28px;
+    border-radius: 6px;
+    background: touch.has-hover ? Theme.surface_hover : transparent;
+
+    animate background { duration: 120ms; }
+
+    accessible-role: button;
+    accessible-label: root.label;
+
+    HorizontalLayout {
+        width: 100%;
+        height: 100%;
+        alignment: end;
+        spacing: 2px;
+        cross-axis-alignment: center;
+
+        label_text := Text {
+            text: root.label;
+            font-size: Theme.font_preview;
+            color: touch.has-hover ? Theme.text : Theme.text_secondary;
+            vertical-alignment: center;
+
+            animate color { duration: 120ms; }
+        }
+
+        IconDisplay {
+            icon: IconSet.ChevronRight;
+            size: 13px;
+            stroke: touch.has-hover ? Theme.text_label : Theme.text_faint;
+
+            animate stroke { duration: 120ms; }
+        }
+    }
+
+    fs := FocusScope {
+        focus-on-tab-navigation: false;
+    }
+
+    touch := TouchArea {
+        mouse-cursor: pointer;
+
+        clicked => {
+            fs.focus();
+            root.clicked();
+        }
+    }
+
+    accessible-action-default => {
+        root.clicked();
+    }
+}
+
+component SettingsRow inherits HorizontalLayout {
+    in property <string> label;
+    in property <string> value;
+    in property <bool> pill: false;
+
+    height: 42px;
+    padding-left: 14px;
+    padding-right: 14px;
+    spacing: 8px;
+    cross-axis-alignment: center;
+
+    Text {
+        text: root.label;
+        font-size: Theme.font_preview;
+        color: Theme.text;
+    }
+
+    Rectangle { }
+
+    if root.pill: SmallButton {
+        label: root.value;
+    }
+
+    if !root.pill: Text {
+        text: root.value;
+        font-size: Theme.font_preview;
+        color: Theme.text_secondary;
+    }
+}
+
+export component SettingsView inherits Rectangle {
+    in property <[ContributorData]> contributors;
+
+    callback account_switch_requested;
+
+    background: Theme.surface;
+    clip: true;
+
+    VerticalLayout {
+        width: 100%;
+        height: 100%;
+        padding-left: 28px;
+        padding-right: 28px;
+        padding-top: 28px;
+        padding-bottom: 24px;
+        alignment: start;
+        cross-axis-alignment: center;
+
+        VerticalLayout {
+            width: min(parent.width - 56px, 560px);
+            spacing: 10px;
+
+            Text {
+                text: "设置";
+                font-size: 20px;
+                font-weight: FontWeight.semi-bold;
+                color: Theme.ink;
+            }
+
+            Rectangle {
+                width: 100%;
+                height: 64px;
+                border-width: 1px;
+                border-color: Theme.border;
+                border-radius: 10px;
+                background: Theme.surface;
+
+                HorizontalLayout {
+                    width: 100%;
+                    height: 100%;
+                    padding-left: 12px;
+                    padding-right: 14px;
+                    spacing: 10px;
+                    cross-axis-alignment: center;
+
+                    UserAvatar {
+                        size: 40px;
+                        image: AuthState.account_avatar_image;
+                        show_image: AuthState.account_has_avatar;
+                        online: true;
+                        show_online: true;
+                        presence_border: Theme.surface;
+                    }
+
+                    VerticalLayout {
+                        spacing: 2px;
+
+                        Text {
+                            text: AuthState.account_user_name;
+                            font-size: Theme.font_item;
+                            font-weight: FontWeight.semi-bold;
+                            color: Theme.ink;
+                        }
+
+                        Text {
+                            text: "@" + AuthState.account_name;
+                            font-size: Theme.font_meta;
+                            color: Theme.text_secondary;
+                        }
+                    }
+
+                    Rectangle { }
+
+                    SmallButton {
+                        label: "切换账户";
+
+                        clicked => {
+                            root.account_switch_requested();
+                        }
+                    }
+                }
+            }
+
+            Text {
+                text: "应用";
+                font-size: Theme.font_meta;
+                color: Theme.text_faint;
+            }
+
+            Rectangle {
+                width: 100%;
+                height: 126px;
+                border-width: 1px;
+                border-color: Theme.border;
+                border-radius: 10px;
+                background: Theme.surface;
+                clip: true;
+
+                VerticalLayout {
+                    width: 100%;
+                    height: 100%;
+
+                    SettingsRow {
+                        label: "版本";
+                        value: Version.app_version == "" ? "开发版" : Version.app_version;
+                    }
+
+                    Rectangle {
+                        height: 1px;
+                        background: Theme.border;
+                    }
+
+                    SettingsRow {
+                        label: "语言";
+                        value: "简体中文";
+                        pill: true;
+                    }
+
+                    Rectangle {
+                        height: 1px;
+                        background: Theme.border;
+                    }
+
+                    SettingsRow {
+                        label: "主题";
+                        value: "跟随系统";
+                        pill: true;
+                    }
+                }
+            }
+
+            Text {
+                text: "关于";
+                font-size: Theme.font_meta;
+                color: Theme.text_faint;
+            }
+
+            Rectangle {
+                width: 100%;
+                height: 88px;
+                border-width: 1px;
+                border-color: Theme.border;
+                border-radius: 10px;
+                background: Theme.surface;
+
+                HorizontalLayout {
+                    width: 100%;
+                    height: 100%;
+                    padding-left: 12px;
+                    padding-right: 12px;
+                    spacing: 11px;
+                    cross-axis-alignment: center;
+
+                    Image {
+                        width: 48px;
+                        height: 48px;
+                        source: @image-url("../../../../../../icon.svg");
+                        accessible-role: none;
+                    }
+
+                    VerticalLayout {
+                        spacing: 2px;
+
+                        Text {
+                            text: "噗噗";
+                            font-size: Theme.font_item;
+                            font-weight: FontWeight.semi-bold;
+                            color: Theme.ink;
+                        }
+
+                        Text {
+                            text: "跨平台的 P2P 即时通讯软件";
+                            font-size: Theme.font_meta;
+                            color: Theme.text_secondary;
+                        }
+
+                        HorizontalLayout {
+                            spacing: 4px;
+                            padding-top: 4px;
+
+                            Chip { label: "开源"; }
+                            Chip { label: "本地存储"; }
+                            Chip { label: "端到端加密"; }
+                        }
+                    }
+                }
+            }
+
+            HorizontalLayout {
+                width: 100%;
+                spacing: 8px;
+                padding-top: 4px;
+                cross-axis-alignment: center;
+
+                Text {
+                    text: "贡献者";
+                    font-size: Theme.font_meta;
+                    color: Theme.text_faint;
+                }
+
+                Rectangle { }
+
+                Text {
+                    text: "\{root.contributors.length} 位";
+                    font-size: Theme.font_meta;
+                    color: Theme.text_faint;
+                }
+            }
+
+            FlexboxLayout {
+                width: 100%;
+                spacing: 12px;
+                cross-axis-alignment: start;
+
+                for contributor in root.contributors: Avatar {
+                    size: 40px;
+                    accessible-role: image;
+                    accessible-label: contributor.name;
+                }
+            }
+        }
+    }
+}

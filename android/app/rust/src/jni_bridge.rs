@@ -4,11 +4,15 @@ use file_picker::android::{AndroidPickStatus, handle_android_file_pick};
 
 #[unsafe(no_mangle)]
 pub extern "system" fn Java_com_zhangxichang_pupu_FilePicker_nativeOnFilePicked<'local>(
-    _env: jni::EnvUnowned<'local>,
+    mut env: jni::EnvUnowned<'local>,
     _class: jni::objects::JClass<'local>,
     status: jni::sys::jint,
     fd: jni::sys::jint,
+    name: jni::objects::JString<'local>,
 ) {
+    let name = env
+        .with_env(|env| name.try_to_string(env))
+        .resolve::<jni::errors::ThrowRuntimeExAndDefault>();
     let status = match status {
         0 => {
             if fd < 0 {
@@ -16,6 +20,7 @@ pub extern "system" fn Java_com_zhangxichang_pupu_FilePicker_nativeOnFilePicked<
             } else {
                 AndroidPickStatus::Picked {
                     fd: unsafe { OwnedFd::from_raw_fd(fd) },
+                    name,
                 }
             }
         }

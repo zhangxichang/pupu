@@ -6,8 +6,9 @@
 
 use std::borrow::Cow;
 
-use app::{AppConfig, paths::AppPaths};
+use app::AppConfig;
 use eyre::{Result, eyre};
+use paths::AppPaths;
 
 fn main() {
     env_logger::builder()
@@ -20,10 +21,10 @@ fn main() {
     {
         Ok(tokio_runtime) => tokio_runtime.block_on(async {
             if let Err(err) = async_main().await {
-                log::error!("程序运行出错：{}", err);
+                log::error!("程序运行出错: {}", err);
             }
         }),
-        Err(err) => log::error!("tokio 运行时创建出错：{}", err),
+        Err(err) => log::error!("tokio 运行时创建出错: {}", err),
     }
 }
 

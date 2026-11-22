@@ -1,0 +1,27 @@
+import { Desktop } from "./viewport/desktop.slint";
+import { Mobile } from "./viewport/mobile.slint";
+import { AppPlatform, PlatformState } from "./models/app/platform.slint";
+
+export component Viewport inherits Window {
+    no-frame: true;
+    background: PlatformState.platform == AppPlatform.Desktop ? transparent : #ffffff;
+    default-font-family: "MiSans VF";
+    title: "噗噗";
+    preferred-width: 1250px;
+    preferred-height: 825px;
+
+    if PlatformState.platform != AppPlatform.Mobile: Desktop {
+        width: 100%;
+        height: 100%;
+        maximized: root.maximized;
+
+        minimize_window => { root.minimized = true; }
+        toggle_maximized => { root.maximized = !root.maximized; }
+        close_window => { root.close(); }
+    }
+
+    if PlatformState.platform == AppPlatform.Mobile: Mobile {
+        width: 100%;
+        height: 100%;
+    }
+}

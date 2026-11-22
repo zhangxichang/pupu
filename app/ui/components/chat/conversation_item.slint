@@ -1,0 +1,119 @@
+import { UserAvatar } from "../display/user_avatar.slint";
+import { ConversationData, ConversationKind } from "../../models/chat/conversation.slint";
+import { Theme } from "../../theme.slint";
+
+export component ConversationItem inherits Rectangle {
+    in property <ConversationData> conversation;
+    in property <bool> active: false;
+
+    callback clicked;
+
+    height: Theme.conversation_row_height;
+    border-radius: Theme.radius_sidebar_item;
+    border-width: 1px;
+    border-color: root.active ? Theme.border : transparent;
+    background: root.active
+        ? Theme.surface
+        : touch.has-hover ? Theme.surface_hover : transparent;
+    drop-shadow-color: root.active ? #00000010 : transparent;
+    drop-shadow-blur: 3px;
+    drop-shadow-offset-y: 1px;
+
+    accessible-role: button;
+    accessible-label: root.conversation.name;
+
+    animate background { duration: 150ms; }
+
+    HorizontalLayout {
+        width: 100%;
+        height: 100%;
+        padding-left: 9px;
+        padding-right: 10px;
+        spacing: 10px;
+        cross-axis-alignment: center;
+
+        UserAvatar {
+            size: Theme.conversation_avatar_size;
+            group: root.conversation.kind == ConversationKind.Group;
+            online: root.conversation.online;
+            show_online: root.conversation.kind == ConversationKind.Private;
+            show_group_badge: root.conversation.kind == ConversationKind.Group;
+            presence_border: root.active ? Theme.surface : Theme.surface_soft;
+        }
+
+        VerticalLayout {
+            horizontal-stretch: 1;
+            spacing: 3px;
+
+            HorizontalLayout {
+                spacing: 6px;
+                cross-axis-alignment: center;
+
+                Text {
+                    horizontal-stretch: 1;
+                    text: root.conversation.name;
+                    font-size: Theme.font_item;
+                    font-weight: FontWeight.semi-bold;
+                    color: Theme.ink;
+                    overflow: elide;
+                    max-lines: 1;
+                }
+
+                Text {
+                    text: root.conversation.time;
+                    font-size: Theme.font_meta;
+                    color: Theme.text_faint;
+                }
+            }
+
+            HorizontalLayout {
+                spacing: 6px;
+                cross-axis-alignment: center;
+
+                Text {
+                    horizontal-stretch: 1;
+                    text: root.conversation.latest_message;
+                    font-size: Theme.font_preview;
+                    color: Theme.text_secondary;
+                    overflow: elide;
+                    max-lines: 1;
+                }
+
+                if root.conversation.unread_count > 0: Rectangle {
+                    width: 18px;
+                    height: 18px;
+                    border-radius: self.height / 2;
+                    background: Theme.primary;
+
+                    Text {
+                        width: 100%;
+                        height: 100%;
+                        text: root.conversation.unread_count;
+                        color: Theme.on_primary;
+                        font-size: Theme.font_meta;
+                        font-weight: FontWeight.medium;
+                        horizontal-alignment: center;
+                        vertical-alignment: center;
+                    }
+                }
+            }
+        }
+    }
+
+    fs := FocusScope {
+        focus-on-tab-navigation: false;
+    }
+
+    touch := TouchArea {
+        mouse-cursor: pointer;
+
+        clicked => {
+            fs.focus();
+            root.clicked();
+        }
+    }
+
+    accessible-action-default => {
+        root.clicked();
+    }
+}

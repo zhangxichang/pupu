@@ -1,32 +1,38 @@
 #![cfg(target_os = "android")]
 
-use std::{io::SeekFrom, os::fd::OwnedFd, sync::Arc};
+use std::{
+    ffi::c_void,
+    os::fd::OwnedFd,
+    sync::{
+        Arc,
+        atomic::{AtomicPtr, Ordering},
+    },
+};
 
+use bytes::{Bytes, BytesMut};
 use eyre::{Result, eyre};
 use futures_core::Stream;
 use parking_lot::Mutex;
-use tokio::{
-    fs::File,
-    io::{AsyncReadExt, AsyncSeekExt},
-    sync::oneshot,
-};
+use tokio::{io::AsyncReadExt, sync::oneshot};
 
 use crate::{FilePickerBackend, PickOptions};
 
+static ACTIVITY: AtomicPtr<c_void> = AtomicPtr::new(std::ptr::null_mut());
 static PENDING_PICK: Mutex<Option<oneshot::Sender<Result<Option<PickedFile>>>>> = Mutex::new(None);
 
 pub enum AndroidPickStatus {
-    Picked { fd: OwnedFd },
+    Picked { fd: OwnedFd, name: String },
     Canceled,
     Failed,
 }
 
 #[derive(Clone)]
 pub struct PickedFile {
+    name: String,
     fd: Arc<OwnedFd>,
 }
 impl PickedFile {
-    pub async fn new(options: PickOptions) -> Result<Option<Self>> {
+    pub async fn open(options: PickOptions) -> Result<Option<Self>> {
         let (sender, receiver) = oneshot::channel();
         {
             let mut pending = PENDING_PICK.lock();
@@ -36,12 +42,20 @@ impl PickedFile {
             *pending = Some(sender);
         }
         let result = {
-            let mime_types = options.mime_types.join(",");
+            let mime_types = options
+                .filters
+                .first()
+                .map(|filter| filter.mime_types.join(","))
+                .unwrap_or_default();
             let context = ndk_context::android_context();
             let vm = unsafe { jni::JavaVM::from_raw(context.vm().cast()) };
+            let activity_ptr = ACTIVITY.load(Ordering::Acquire);
+            if activity_ptr.is_null() {
+                _ = PENDING_PICK.lock().take();
+                return Err(eyre!("Android Activity 尚未初始化"));
+            }
             vm.attach_current_thread(|env| -> jni::errors::Result<()> {
-                let activity =
-                    unsafe { jni::objects::JObject::from_raw(env, context.context().cast()) };
+                let activity = unsafe { jni::objects::JObject::from_raw(env, activity_ptr.cast()) };
                 let mime_types = env.new_string(mime_types)?;
                 env.call_method(
                     &activity,
@@ -53,9 +67,9 @@ impl PickedFile {
             })
         };
         if let Err(err) = result {
-            log::warn!("打开文件选择器失败：{err}");
             _ = PENDING_PICK.lock().take();
-            return Err(eyre!("打开文件选择器失败：{err}"));
+            log::warn!("打开文件选择器失败: {}", err);
+            return Err(eyre!("打开文件选择器失败: {}", err));
         }
         match receiver.await {
             Ok(result) => result,
@@ -64,20 +78,27 @@ impl PickedFile {
     }
 }
 impl FilePickerBackend for PickedFile {
-    fn read_stream(&self) -> impl Stream<Item = Result<Vec<u8>>> {
+    fn file_name(&self) -> String {
+        self.name.clone()
+    }
+    fn read_stream(&self) -> impl Stream<Item = Result<Bytes>> {
         async_stream::try_stream! {
-            let mut file = File::from(self.fd.try_clone()?);
-            file.seek(SeekFrom::Start(0)).await?;
-            let mut buffer = [0u8; 64 * 1024];
+            const CHUNK_SIZE: usize = 64 * 1024;
+            let mut file = tokio::fs::File::from(self.fd.try_clone()?);
             loop {
-                let read = file.read(&mut buffer).await?;
+                let mut chunk = BytesMut::with_capacity(CHUNK_SIZE);
+                let read = file.read_buf(&mut chunk).await?;
                 if read == 0 {
                     break;
                 }
-                yield buffer[..read].to_vec();
+                yield chunk.freeze();
             }
         }
     }
+}
+
+pub fn init(activity: *mut c_void) {
+    ACTIVITY.store(activity, Ordering::Release);
 }
 
 pub fn handle_android_file_pick(status: AndroidPickStatus) {
@@ -86,7 +107,10 @@ pub fn handle_android_file_pick(status: AndroidPickStatus) {
         return;
     };
     let result = match status {
-        AndroidPickStatus::Picked { fd } => Ok(Some(PickedFile { fd: Arc::new(fd) })),
+        AndroidPickStatus::Picked { fd, name } => Ok(Some(PickedFile {
+            fd: Arc::new(fd),
+            name,
+        })),
         AndroidPickStatus::Canceled => Ok(None),
         AndroidPickStatus::Failed => Err(eyre!("打开文件失败")),
     };

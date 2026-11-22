@@ -1,0 +1,98 @@
+import { Theme } from "../../theme.slint";
+
+export component Input inherits Rectangle {
+    in-out property <string> text <=> input.text;
+    in property <string> placeholder;
+    in property <length> font_size: Theme.font_body;
+    in property <bool> enabled: true;
+
+    callback accepted <=> input.accepted;
+    callback edited <=> input.edited;
+
+    in property <brush> text_color: Theme.text;
+    in property <brush> placeholder_color: Theme.text_placeholder;
+    in property <brush> normal_background: Theme.surface;
+    in property <brush> hover_background: Theme.control_hover;
+    in property <brush> focused_background: Theme.surface;
+    out property <bool> hovered: touch.has-hover;
+    in property <length> normal_border_width: 1px;
+    in property <brush> normal_border_color: Theme.border;
+    in property <brush> hover_border_color: Theme.border_hover;
+    in property <length> focus_border_width: 1px;
+    in property <brush> focus_border_color: Theme.primary;
+    in property <length> corner_radius: Theme.radius_input;
+    in property <length> inner_padding_left: Theme.space_3;
+    in property <length> inner_padding_right: Theme.space_3;
+    in property <length> inner_padding_top: 0px;
+    in property <length> inner_padding_bottom: 0px;
+
+    height: Theme.control_height;
+    forward-focus: input;
+    accessible-role: text-input;
+    accessible-value <=> root.text;
+
+    public function focus-input() {
+        input.focus();
+    }
+
+    touch := TouchArea {
+        mouse-cursor: MouseCursor.text;
+        enabled: root.enabled;
+
+        clicked => {
+            input.focus();
+        }
+
+        bg := Rectangle {
+            animate background, border-color, border-width { duration: 160ms; }
+
+            background: input.has-focus
+                ? root.focused_background
+                : touch.has-hover ? root.hover_background : root.normal_background;
+            border-width: input.has-focus ? root.focus_border_width : root.normal_border_width;
+            border-color: input.has-focus
+                ? root.focus_border_color
+                : touch.has-hover ? root.hover_border_color : root.normal_border_color;
+            border-radius: root.corner_radius;
+
+            clip_rect := Rectangle {
+                x: root.inner_padding_left;
+                y: root.inner_padding_top;
+                width: parent.width - root.inner_padding_left - root.inner_padding_right;
+                height: parent.height - root.inner_padding_top - root.inner_padding_bottom;
+                clip: true;
+
+                Text {
+                    width: 100%;
+                    height: 100%;
+                    text: input.text == "" && input.preedit-text == "" ? root.placeholder : "";
+                    color: root.placeholder_color;
+                    font-size: root.font_size;
+                    vertical-alignment: center;
+                }
+
+                input := TextInput {
+                    property <length> computed_x: 0px;
+
+                    enabled: root.enabled;
+                    color: root.text_color;
+                    font-size: root.font_size;
+                    vertical-alignment: center;
+                    accessible-role: none;
+
+                    x: min(0px, max(parent.width - self.width - self.text-cursor-width, self.computed_x));
+                    width: max(parent.width - self.text-cursor-width, self.preferred-width);
+                    height: parent.height;
+
+                    cursor-position-changed(position) => {
+                        if (position.x + self.computed_x < 0px) {
+                            self.computed_x = -position.x;
+                        } else if (position.x + self.computed_x > parent.width - self.text-cursor-width) {
+                            self.computed_x = parent.width - position.x - self.text-cursor-width;
+                        }
+                    }
+                }
+            }
+        }
+    }
+}

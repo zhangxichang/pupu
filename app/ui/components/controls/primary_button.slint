@@ -1,0 +1,31 @@
+import { Button } from "./button.slint";
+import { Theme } from "../../theme.slint";
+
+export component PrimaryButton inherits Button {
+    in property <string> label;
+
+    height: Theme.control_height;
+    border-radius: Theme.radius_button;
+    normal_background: root.enabled ? Theme.primary : Theme.surface_disabled;
+    hover_background: root.enabled ? Theme.primary_hover : Theme.surface_disabled;
+    pressed_background: root.enabled ? Theme.primary_pressed : Theme.surface_disabled;
+
+    accessible-role: button;
+    accessible-label: root.label;
+
+    accessible-action-default => {
+        if (root.enabled) {
+            root.clicked();
+        }
+    }
+
+    Text {
+        width: 100%;
+        text: root.label;
+        color: Theme.on_primary;
+        font-size: Theme.font_body;
+        font-weight: FontWeight.medium;
+        horizontal-alignment: center;
+        vertical-alignment: center;
+    }
+}

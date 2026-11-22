@@ -1,0 +1,10 @@
+import { ConversationData } from "./conversation.slint";
+import { GroupMemberData } from "./group_member.slint";
+import { MessageData } from "./message.slint";
+
+export global ChatState {
+    in-out property <[ConversationData]> conversations: [];
+    in-out property <[[MessageData]]> threads: [];
+    in-out property <int> selected_conversation: -1;
+    in-out property <[[GroupMemberData]]> group_members: [];
+}

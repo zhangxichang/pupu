@@ -13,4 +13,12 @@ public class MainActivity extends NativeActivity {
         super.onActivityResult(requestCode, resultCode, data);
         FilePicker.handleActivityResult(this, requestCode, resultCode, data);
     }
+
+    @Override
+    protected void onDestroy() {
+        if (!isChangingConfigurations()) {
+            FilePicker.cancelPending();
+        }
+        super.onDestroy();
+    }
 }

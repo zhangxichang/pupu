@@ -5,29 +5,32 @@ edition = "2024"
 
 [build-dependencies]
 slint-build = "1.19.0"
+lucide-slint = "1.77.0"
 
 [dependencies]
-storage = { path = "../crates/storage" }
+paths = { path = "../crates/paths" }
 file-picker = { path = "../crates/file-picker" }
+storage = { path = "../crates/storage" }
+markdown = { path = "../crates/markdown" }
 
-log = "0.4.35"
 eyre = "0.6.14"
-serde = { version = "1.0.229", features = ["derive"] }
-image = { version = "0.25.10", default-features = false, features = [
-    "png",
-    "jpeg",
+thiserror = "2.0.21"
+log = "0.4.35"
+bytes = "1.12.1"
+bitflags = "2.13.2"
+image = "0.25.10"
+sea-query = { version = "1.0.2", default-features = false, features = [
+    "thread-safe",
+    "derive",
+    "backend-sqlite",
 ] }
-webbrowser = "1.2.7"
-
-# extism = "1.41.0"
+tokio = { version = "1.54.1", features = ["sync"] }
+base64 = { version = "0.22.1", default-features = false, features = ["std"] }
 
 [target.'cfg(any(target_os = "windows", target_os = "linux", target_os = "android"))'.dependencies]
-tokio = { version = "1.54.1", features = ["rt", "fs"] }
 semver = "1.0.28"
-reqwest = { version = "0.13.5", default-features = false, features = [
-    "rustls",
-    "json",
-] }
+tokio = { version = "1.54.1", features = ["rt"] }
+ureq = { version = "3.4.2", default-features = false, features = ["rustls"] }
 
 [target.'cfg(any(target_os = "windows", target_os = "linux"))'.dependencies]
 slint = { version = "1.19.0", default-features = false, features = [
@@ -36,6 +39,7 @@ slint = { version = "1.19.0", default-features = false, features = [
     "unstable-wgpu-30",
     "renderer-skia",
     "unstable-fontique-012",
+    "image-default-formats",
 ] }
 
 [target.'cfg(target_os = "android")'.dependencies]
@@ -44,17 +48,17 @@ slint = { version = "1.19.0", default-features = false, features = [
     "backend-android-activity-06",
     "unstable-wgpu-30",
     "unstable-fontique-012",
+    "image-default-formats",
 ] }
 
 [target.'cfg(all(target_family = "wasm", target_os = "unknown"))'.dependencies]
-ready-notify = { path = "../web/wasm/ready-notify" }
+ready-notify = { path = "../wasm/ready-notify" }
 
 slint = { version = "1.19.0", default-features = false, features = [
     "compat-1-2",
     "backend-winit",
     "renderer-femtovg",
     "unstable-fontique-012",
+    "image-default-formats",
 ] }
 wasm-bindgen-futures = "0.4.80"
-tokio-fs-ext = "0.7.8"
-reqwest = { version = "0.13.5", default-features = false, features = ["json"] }

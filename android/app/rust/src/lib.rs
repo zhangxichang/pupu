@@ -4,8 +4,9 @@ mod jni_bridge;
 
 use std::borrow::Cow;
 
-use app::{AppConfig, paths::AppPaths};
+use app::AppConfig;
 use eyre::{Result, eyre};
+use paths::AppPaths;
 use slint::android::AndroidApp;
 
 #[unsafe(no_mangle)]
@@ -19,10 +20,10 @@ fn android_main(app: AndroidApp) {
     {
         Ok(tokio_runtime) => tokio_runtime.block_on(async move {
             if let Err(err) = async_main(app).await {
-                log::error!("程序运行出错：{}", err);
+                log::error!("程序运行出错: {}", err);
             }
         }),
-        Err(err) => log::error!("tokio 运行时创建出错：{}", err),
+        Err(err) => log::error!("tokio 运行时创建出错: {}", err),
     }
 }
 
@@ -39,6 +40,7 @@ async fn async_main(app: AndroidApp) -> Result<()> {
         data_dir,
     };
     paths.build().await?;
+    file_picker::android::init(app.activity_as_ptr());
     slint::android::init(app)?;
     app::main(AppConfig {
         paths,
