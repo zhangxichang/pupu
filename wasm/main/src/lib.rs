@@ -13,8 +13,8 @@ pub async fn main(font_data: Vec<u8>, storage_worker_url: String) -> Result<(), 
     }
     wasm_bindgen_futures::spawn_local(async move {
         if let Err(err) = async_main(font_data, storage_worker_url).await {
-            log::error!("程序运行出错: {}", err);
-            ready_notify::notify_error(format!("程序运行出错: {}", err));
+            log::error!("程序运行出错: {:?}", err);
+            ready_notify::notify_error(format!("程序运行出错: {:?}", err));
         }
     });
     ready_notify::wait().await

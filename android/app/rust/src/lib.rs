@@ -20,7 +20,7 @@ fn android_main(app: AndroidApp) {
     {
         Ok(tokio_runtime) => tokio_runtime.block_on(async move {
             if let Err(err) = async_main(app).await {
-                log::error!("程序运行出错: {}", err);
+                log::error!("程序运行出错: {:?}", err);
             }
         }),
         Err(err) => log::error!("tokio 运行时创建出错: {}", err),
