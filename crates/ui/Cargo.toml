@@ -1,0 +1,18 @@
+[package]
+name = "ui"
+version = "0.1.0"
+edition = "2024"
+
+[dependencies]
+event = { path = "../event" }
+
+eyre = "0.6.14"
+log = "0.4.35"
+tokio = { version = "1.54.1", features = ["rt", "sync"] }
+winit = "0.30.13"
+vello = "0.12.1"
+derivative = "2.2.0"
+taffy = "0.15.1"
+kurbo = "0.13.1"
+peniko = "0.6.1"
+skrifa = "0.50.0"

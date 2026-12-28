@@ -1,9 +1,12 @@
 #![cfg(all(target_family = "wasm", target_os = "unknown"))]
 
+use bytes::Bytes;
 use eyre::{Result, eyre};
 use futures_core::Stream;
 use wasm_bindgen_futures::JsFuture;
-use web_sys::{Blob, js_sys, wasm_bindgen::JsCast};
+use web_sys::{
+    Blob, ReadableStreamDefaultReader, ReadableStreamReadResult, js_sys, wasm_bindgen::JsCast,
+};
 
 use crate::{FilePickerBackend, PickOptions};
 
@@ -12,10 +15,13 @@ pub struct PickedFile {
     handle: rfd::FileHandle,
 }
 impl PickedFile {
-    pub async fn new(options: PickOptions) -> Result<Option<Self>> {
-        let mut dialog = rfd::AsyncFileDialog::new().set_title(options.title);
+    pub async fn open(options: PickOptions) -> Result<Option<Self>> {
+        let mut dialog = rfd::AsyncFileDialog::new();
+        if let Some(title) = options.title {
+            dialog = dialog.set_title(title);
+        }
         for filter in options.filters {
-            dialog = dialog.add_filter(filter.name, &filter.extensions);
+            dialog = dialog.add_filter(filter.name.unwrap_or_default(), &filter.extensions);
         }
         let Some(handle) = dialog.pick_file().await else {
             return Ok(None);
@@ -24,25 +30,38 @@ impl PickedFile {
     }
 }
 impl FilePickerBackend for PickedFile {
-    fn read_stream(&self) -> impl Stream<Item = Result<Vec<u8>>> {
+    fn file_name(&self) -> String {
+        self.handle.file_name()
+    }
+    fn read_stream(&self) -> impl Stream<Item = Result<Bytes>> {
         async_stream::try_stream! {
-            const CHUNK_SIZE: f64 = 64.0 * 1024.0;
-            let blob = self.handle.inner().unchecked_ref::<Blob>();
-            let mut offset = 0.0;
-            while offset < blob.size() {
-                let end = (offset + CHUNK_SIZE).min(blob.size());
-                let chunk = blob
-                    .slice_with_f64_and_f64(offset, end)
-                    .map_err(|err| eyre!("读取文件失败：{err:?}"))?;
-                let array_buffer = JsFuture::from(chunk.array_buffer())
+            let blob = self
+                .handle
+                .inner()
+                .dyn_ref::<Blob>()
+                .ok_or_else(|| eyre!("文件句柄不是 Blob"))?;
+            let reader = ReadableStreamDefaultReader::new(&blob.stream())
+                .map_err(|err| eyre!("读取文件流失败: {:?}", err))?;
+            loop {
+                let result = JsFuture::from(reader.read())
                     .await
-                    .map_err(|err| eyre!("读取文件失败：{err:?}"))?;
-                let array = js_sys::Uint8Array::new(&array_buffer);
-                let mut bytes = vec![0; array.length() as usize];
-                array.copy_to(&mut bytes);
-                offset = end;
-                yield bytes;
+                    .map_err(|err| eyre!("读取文件失败: {:?}", err))?;
+                let result: ReadableStreamReadResult = result
+                    .dyn_into()
+                    .map_err(|_| eyre!("读取文件流返回了无效结果"))?;
+                if result.get_done().unwrap_or(false) {
+                    break;
+                }
+                let value = result.get_value();
+                if value.is_undefined() || value.is_null() {
+                    continue;
+                }
+                let bytes = Bytes::from(js_sys::Uint8Array::new(&value).to_vec());
+                if !bytes.is_empty() {
+                    yield bytes;
+                }
             }
+            reader.release_lock();
         }
     }
 }

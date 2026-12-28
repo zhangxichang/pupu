@@ -2,9 +2,10 @@
 
 use std::path::PathBuf;
 
+use bytes::{Bytes, BytesMut};
 use eyre::Result;
 use futures_core::Stream;
-use tokio::{fs::File, io::AsyncReadExt};
+use tokio::io::AsyncReadExt;
 
 use crate::{FilePickerBackend, PickOptions};
 
@@ -13,10 +14,13 @@ pub struct PickedFile {
     path: PathBuf,
 }
 impl PickedFile {
-    pub async fn new(options: PickOptions) -> Result<Option<Self>> {
-        let mut dialog = rfd::AsyncFileDialog::new().set_title(options.title);
+    pub async fn open(options: PickOptions) -> Result<Option<Self>> {
+        let mut dialog = rfd::AsyncFileDialog::new();
+        if let Some(title) = options.title {
+            dialog = dialog.set_title(title);
+        }
         for filter in options.filters {
-            dialog = dialog.add_filter(filter.name, &filter.extensions);
+            dialog = dialog.add_filter(filter.name.unwrap_or_default(), &filter.extensions);
         }
         let Some(handle) = dialog.pick_file().await else {
             return Ok(None);
@@ -27,16 +31,23 @@ impl PickedFile {
     }
 }
 impl FilePickerBackend for PickedFile {
-    fn read_stream(&self) -> impl Stream<Item = Result<Vec<u8>>> {
+    fn file_name(&self) -> String {
+        self.path
+            .file_name()
+            .map(|name| name.to_string_lossy().into())
+            .unwrap_or_else(|| "文件".to_string())
+    }
+    fn read_stream(&self) -> impl Stream<Item = Result<Bytes>> {
         async_stream::try_stream! {
-            let mut file = File::open(&self.path).await?;
-            let mut buffer = [0u8; 64 * 1024];
+            const CHUNK_SIZE: usize = 64 * 1024;
+            let mut file = tokio::fs::File::open(&self.path).await?;
             loop {
-                let read = file.read(&mut buffer).await?;
+                let mut chunk = BytesMut::with_capacity(CHUNK_SIZE);
+                let read = file.read_buf(&mut chunk).await?;
                 if read == 0 {
                     break;
                 }
-                yield buffer[..read].to_vec();
+                yield chunk.freeze();
             }
         }
     }

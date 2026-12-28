@@ -53,7 +53,7 @@ export default defineConfig(
     extends: [betterTailwindcss.configs.recommended],
     settings: {
       "better-tailwindcss": {
-        entryPoint: "web/src/style.css",
+        entryPoint: "portal/style.css",
         detectComponentClasses: true,
       },
     },

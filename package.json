@@ -5,7 +5,7 @@
     "dev": "bun run build:wasm && vite dev",
     "build": "bun run build:wasm && svelte-check && eslint . && vite build",
     "preview": "bun wrangler dev",
-    "build:wasm": "bun scripts/build_wasm.ts",
+    "build:wasm": "wasm-pack build wasm/main --target web && wasm-pack build wasm/storage-worker --target web",
     "format": "bun scripts/format.ts"
   },
   "devDependencies": {
