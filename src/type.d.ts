@@ -1,2 +1,9 @@
-/// <reference types="vinxi/types/client" />
-/// <reference types="@solidjs/start/env" />
+/// <reference types="vite/client" />
+
+interface ImportMeta {
+  readonly env: ImportMetaEnv;
+}
+
+interface ImportMetaEnv {
+  readonly TAURI_ENV_PLATFORM?: string;
+}

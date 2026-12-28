@@ -1,4 +1,4 @@
-mod error;
+mod linux_window;
 mod router;
 
 pub use crate::router::router;
@@ -9,9 +9,7 @@ pub fn entry() {
         .enable_all()
         .build()
         .unwrap()
-        .block_on(async {
-            main().await;
-        })
+        .block_on(async { main().await })
 }
 async fn main() {
     #[allow(unused_mut)]
@@ -25,7 +23,7 @@ async fn main() {
         }));
     }
     #[allow(unused_mut)]
-    let mut tauri_plugin_prevent_default = tauri_plugin_prevent_default::Builder::new();
+    let mut tauri_plugin_prevent_default = tauri_plugin_prevent_default::Builder::default();
     #[cfg(target_os = "windows")]
     {
         tauri_plugin_prevent_default = tauri_plugin_prevent_default.platform(
@@ -41,29 +39,18 @@ async fn main() {
         .plugin(tauri_plugin_notification::init())
         .invoke_handler(router().into_handler())
         .setup(|#[allow(unused_variables)] app| {
-            let log_spec;
-            let log_dir;
-            #[cfg(not(debug_assertions))]
-            {
+            #[cfg(all(debug_assertions, not(target_os = "android")))]
+            let file_spec = flexi_logger::FileSpec::default().directory("logs");
+            #[cfg(not(all(debug_assertions, not(target_os = "android"))))]
+            let file_spec = {
                 use tauri::Manager;
 
-                log_spec = flexi_logger::LogSpecification::warn();
-                log_dir = app.path().app_log_dir()?;
-            }
+                flexi_logger::FileSpec::default().directory(app.path().app_log_dir()?)
+            };
             #[cfg(debug_assertions)]
-            {
-                log_spec = flexi_logger::LogSpecification::debug();
-                #[cfg(target_os = "android")]
-                {
-                    use tauri::Manager;
-
-                    log_dir = app.path().app_log_dir()?;
-                }
-                #[cfg(not(target_os = "android"))]
-                {
-                    log_dir = "logs";
-                }
-            }
+            let log_spec = flexi_logger::LogSpecification::debug();
+            #[cfg(not(debug_assertions))]
+            let log_spec = flexi_logger::LogSpecification::warn();
             flexi_logger::Logger::with(log_spec)
                 .format(flexi_logger::json_format)
                 .rotate(
@@ -71,13 +58,17 @@ async fn main() {
                     flexi_logger::Naming::Timestamps,
                     flexi_logger::Cleanup::KeepCompressedFiles(10),
                 )
-                .log_to_file(
-                    flexi_logger::FileSpec::default()
-                        .directory(log_dir)
-                        .suppress_basename(),
-                )
+                .log_to_file(file_spec.suppress_basename())
                 .start()?;
             log::info!("日志开始记录");
+            #[cfg(target_os = "linux")]
+            {
+                use tauri::Manager;
+
+                if let Some(window) = app.get_webview_window("main") {
+                    linux_window::attach_handler(&window);
+                }
+            }
             Ok(())
         })
         .run(tauri::generate_context!())

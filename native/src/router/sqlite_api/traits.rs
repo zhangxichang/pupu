@@ -1,13 +1,13 @@
 use eyre::{Result, eyre};
-use utils::option_ext::OptionGet;
+use pupu_utils::OptionGet;
 
 pub trait IntoSQLiteValue {
-    fn into_sqlite_value(self) -> Result<tokio_rusqlite::types::Value>;
+    fn into_sqlite_value(self) -> Result<rusqlite::types::Value>;
 }
 impl IntoSQLiteValue for serde_json::Value {
-    fn into_sqlite_value(self) -> Result<tokio_rusqlite::types::Value> {
+    fn into_sqlite_value(self) -> Result<rusqlite::types::Value> {
         match self {
-            serde_json::Value::Null => Ok(tokio_rusqlite::types::Value::Null),
+            serde_json::Value::Null => Ok(rusqlite::types::Value::Null),
             serde_json::Value::Bool(value) => Ok(value.into()),
             serde_json::Value::Number(value) => Ok(value.as_i64().get()?.into()),
             serde_json::Value::String(value) => Ok(value.into()),
@@ -24,14 +24,14 @@ impl IntoSQLiteValue for serde_json::Value {
 pub trait IntoJSONValue {
     fn into_json_value(self) -> serde_json::Value;
 }
-impl IntoJSONValue for tokio_rusqlite::types::Value {
+impl IntoJSONValue for rusqlite::types::Value {
     fn into_json_value(self) -> serde_json::Value {
         match self {
-            tokio_rusqlite::types::Value::Null => serde_json::Value::Null,
-            tokio_rusqlite::types::Value::Integer(value) => value.into(),
-            tokio_rusqlite::types::Value::Real(value) => value.into(),
-            tokio_rusqlite::types::Value::Text(value) => value.into(),
-            tokio_rusqlite::types::Value::Blob(value) => value.into(),
+            rusqlite::types::Value::Null => serde_json::Value::Null,
+            rusqlite::types::Value::Integer(value) => value.into(),
+            rusqlite::types::Value::Real(value) => value.into(),
+            rusqlite::types::Value::Text(value) => value.into(),
+            rusqlite::types::Value::Blob(value) => value.into(),
         }
     }
 }

@@ -1,12 +1,12 @@
 use app_lib::router;
 use eyre::Result;
 
-const BINDINGS_PATH: &str = "src/generated/ipc_bindings.ts";
+const BINDINGS_PATH: &str = "src/ipc_bindings.ts";
 
 #[tokio::main]
 async fn main() -> Result<()> {
     taurpc::Exporter::new().export(&router::<tauri::Wry>(), BINDINGS_PATH)?;
-    remove_unused_unlisten_import()?;
+    remove_unused_unlisten_import()?; // TODO 当代码中有 UnlistenFn 使用即可删除。
     Ok(())
 }
 

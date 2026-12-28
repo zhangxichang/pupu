@@ -9,16 +9,13 @@ use iroh::{
     protocol::Router,
 };
 use iroh_blobs::{BlobsProtocol, api::Store};
-use iroh_gossip::{
-    Gossip, TopicId,
-    api::{GossipReceiver, GossipSender},
-};
+use iroh_gossip::{Gossip, GossipReceiver, GossipSender, TopicId};
 use iroh_relay::RelayQuicConfig;
 use parking_lot::Mutex;
 use person_protocol::{Person, PersonProtocol};
+use pupu_utils::OptionGet;
 use serde::{Deserialize, Serialize};
 use sharded_slab::Slab;
-use utils::option_ext::OptionGet;
 
 #[derive(Serialize, Deserialize)]
 pub struct Ticket {

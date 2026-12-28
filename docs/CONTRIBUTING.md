@@ -29,12 +29,9 @@
 ### 初始化
 
 ```bash
-bun run install:pre
-bun install
-bun run install:post
+bun run init
 #如果你要进行安卓开发
-bun run android:init
-bun run generate:icon
+bun run init:android
 ```
 
 ### 开发
@@ -43,9 +40,9 @@ bun run generate:icon
 #Web
 bun run dev
 #安卓
-bun run android:dev
+bun run dev:android
 #原生
-bun run native:dev
+bun run dev:native
 ```
 
 ### 打包构建应用
@@ -54,9 +51,9 @@ bun run native:dev
 #Web
 bun run build
 #安卓
-bun run android:build
+bun run build:android
 #原生
-bun run native:build
+bun run build:native
 ```
 
 ## 开发规范

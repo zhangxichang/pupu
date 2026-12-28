@@ -107,7 +107,10 @@ async fn spawn_server(config: Config) -> Result<Server> {
     let https_addr = config.https_addr();
     let quic_addr = config.quic_addr();
 
-    let tls_server_config_builder = rustls::ServerConfig::builder().with_no_client_auth();
+    let tls_server_config_builder =
+        rustls::ServerConfig::builder_with_provider(iroh_relay::tls::default_provider())
+            .with_safe_default_protocol_versions()?
+            .with_no_client_auth();
     let resolver = reloading_resolver(
         tls_server_config_builder.crypto_provider(),
         config.fullchain_path,

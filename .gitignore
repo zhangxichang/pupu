@@ -1,15 +1,8 @@
-/node_modules/
 /target/
-/artifacts/
-/.output/
-/.vinxi/
-/.wrangler/
+/node_modules/
+/dist/
 /.venv/
-/.virtual_documents/
-/test-results/
-/playwright-report/
-/.playwright-mcp/
+/.wrangler/
+/.ruff_cache/
 
-/public/db_schema.sql
 /keystore.properties
-/temp.db

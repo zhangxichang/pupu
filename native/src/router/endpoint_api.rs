@@ -1,11 +1,12 @@
 use std::sync::Arc;
 
 use endpoint::{Endpoint, RelayConfig};
-use sharded_slab::Slab;
+use eyre::Result;
+use parking_lot::Mutex;
+use pupu_utils::{MapStringError, OptionGet};
 use tauri::{Runtime, Window};
-use utils::option_ext::OptionGet;
 
-use crate::{error::MapStringError, router::types::IpcJsonValue};
+use crate::router::types::IpcJsonValue;
 
 #[taurpc::procedures(path = "endpoint")]
 pub trait EndpointApi {
@@ -18,20 +19,25 @@ pub trait EndpointApi {
         secret_key: Vec<u8>,
         person: IpcJsonValue,
         relay_configs: Vec<IpcJsonValue>,
-    ) -> Result<usize, String>;
-    async fn close_endpoint(handle: usize) -> Result<(), String>;
-    async fn id(handle: usize) -> Result<String, String>;
-    async fn person_protocol_next_event(handle: usize) -> Result<String, String>;
-    async fn person_protocol_event(handle: usize, method: String) -> Result<IpcJsonValue, String>;
-    async fn request_person(handle: usize, id: String) -> Result<IpcJsonValue, String>;
-    async fn request_friend(handle: usize, id: String) -> Result<bool, String>;
-    async fn request_chat(handle: usize, id: String) -> Result<Option<usize>, String>;
-    async fn subscribe_group(handle: usize, ticket: String) -> Result<usize, String>;
+    ) -> Result<(), String>;
+    async fn close_endpoint() -> Result<(), String>;
+    async fn id() -> Result<String, String>;
+    async fn person_protocol_next_event() -> Result<String, String>;
+    async fn person_protocol_event(method: String) -> Result<IpcJsonValue, String>;
+    async fn request_person(id: String) -> Result<IpcJsonValue, String>;
+    async fn request_friend(id: String) -> Result<bool, String>;
+    async fn request_chat(id: String) -> Result<Option<usize>, String>;
+    async fn subscribe_group(ticket: String) -> Result<usize, String>;
 }
 
 #[derive(Clone, Default)]
 pub struct EndpointApiImpl {
-    endpoint_pool: Arc<Slab<Endpoint>>,
+    endpoint: Arc<Mutex<Option<Endpoint>>>,
+}
+impl EndpointApiImpl {
+    fn get_endpoint(&self) -> Result<Endpoint> {
+        self.endpoint.lock().as_ref().cloned().get()
+    }
 }
 #[taurpc::resolvers]
 impl EndpointApi for EndpointApiImpl {
@@ -57,7 +63,7 @@ impl EndpointApi for EndpointApiImpl {
         secret_key: Vec<u8>,
         person: IpcJsonValue,
         relay_configs: Vec<IpcJsonValue>,
-    ) -> Result<usize, String> {
+    ) -> Result<(), String> {
         async {
             let store_path;
             #[cfg(not(debug_assertions))]
@@ -79,105 +85,68 @@ impl EndpointApi for EndpointApiImpl {
                     store_path = "store";
                 }
             }
-            eyre::Ok(
-                self.endpoint_pool
-                    .insert(
-                        Endpoint::new(
-                            secret_key,
-                            serde_json::from_value(person.into())?,
-                            store_path,
-                            relay_configs
-                                .into_iter()
-                                .map(|v| serde_json::from_value::<RelayConfig>(v.into()))
-                                .collect::<Result<_, _>>()?,
-                        )
-                        .await?,
-                    )
-                    .get()?,
+            let endpoint = Endpoint::new(
+                secret_key,
+                serde_json::from_value(person.into())?,
+                store_path,
+                relay_configs
+                    .into_iter()
+                    .map(|v| serde_json::from_value::<RelayConfig>(v.into()))
+                    .collect::<Result<_, _>>()?,
             )
+            .await?;
+            *self.endpoint.lock() = Some(endpoint);
+            Ok(())
         }
         .await
         .mse()
     }
-    async fn close_endpoint(self, handle: usize) -> Result<(), String> {
+    async fn close_endpoint(self) -> Result<(), String> {
         async {
-            if let Some(endpoint) = self.endpoint_pool.take(handle) {
+            let endpoint = self.endpoint.lock().take();
+            if let Some(endpoint) = endpoint {
                 endpoint.close().await?;
             }
-            eyre::Ok(())
+            Ok(())
         }
         .await
         .mse()
     }
-    async fn id(self, handle: usize) -> Result<String, String> {
-        Ok(self.endpoint_pool.get(handle).get().mse()?.id())
+    async fn id(self) -> Result<String, String> {
+        async { Ok(self.get_endpoint()?.id()) }.await.mse()
     }
-    async fn person_protocol_next_event(self, handle: usize) -> Result<String, String> {
-        Ok(self
-            .endpoint_pool
-            .get_owned(handle)
-            .get()
-            .mse()?
-            .person_protocol_next_event()
+    async fn person_protocol_next_event(self) -> Result<String, String> {
+        async { Ok(self.get_endpoint()?.person_protocol_next_event().await?) }
             .await
-            .mse()?)
+            .mse()
     }
-    async fn person_protocol_event(
-        self,
-        handle: usize,
-        method: String,
-    ) -> Result<IpcJsonValue, String> {
-        Ok(self
-            .endpoint_pool
-            .get(handle)
-            .get()
-            .mse()?
-            .person_protocol_event(method)
-            .mse()?
-            .into())
+    async fn person_protocol_event(self, method: String) -> Result<IpcJsonValue, String> {
+        async { Ok(self.get_endpoint()?.person_protocol_event(method)?.into()) }
+            .await
+            .mse()
     }
-    async fn request_person(self, handle: usize, id: String) -> Result<IpcJsonValue, String> {
+    async fn request_person(self, id: String) -> Result<IpcJsonValue, String> {
         async {
-            eyre::Ok(IpcJsonValue::from(serde_json::to_value(
-                &self
-                    .endpoint_pool
-                    .get_owned(handle)
-                    .get()?
-                    .request_person(id)
-                    .await?,
+            Ok(IpcJsonValue::from(serde_json::to_value(
+                &self.get_endpoint()?.request_person(id).await?,
             )?))
         }
         .await
         .mse()
     }
-    async fn request_friend(self, handle: usize, id: String) -> Result<bool, String> {
-        Ok(self
-            .endpoint_pool
-            .get_owned(handle)
-            .get()
-            .mse()?
-            .request_friend(id)
+    async fn request_friend(self, id: String) -> Result<bool, String> {
+        async { Ok(self.get_endpoint()?.request_friend(id).await?) }
             .await
-            .mse()?)
+            .mse()
     }
-    async fn request_chat(self, handle: usize, id: String) -> Result<Option<usize>, String> {
-        Ok(self
-            .endpoint_pool
-            .get_owned(handle)
-            .get()
-            .mse()?
-            .request_chat(id)
+    async fn request_chat(self, id: String) -> Result<Option<usize>, String> {
+        async { Ok(self.get_endpoint()?.request_chat(id).await?) }
             .await
-            .mse()?)
+            .mse()
     }
-    async fn subscribe_group(self, handle: usize, ticket: String) -> Result<usize, String> {
-        Ok(self
-            .endpoint_pool
-            .get_owned(handle)
-            .get()
-            .mse()?
-            .subscribe_group(ticket)
+    async fn subscribe_group(self, ticket: String) -> Result<usize, String> {
+        async { Ok(self.get_endpoint()?.subscribe_group(ticket).await?) }
             .await
-            .mse()?)
+            .mse()
     }
 }

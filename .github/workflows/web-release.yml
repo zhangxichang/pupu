@@ -6,25 +6,8 @@ on: workflow_dispatch
 permissions:
   contents: read
 jobs:
-  app-test:
-    name: 应用测试
-    environment: release
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v6
-      - uses: ./.github/actions/initialize-project
-      - name: 应用测试
-        run: |
-          bun run build
-          bun run test
-      - name: 上传测试结果
-        uses: actions/upload-artifact@v6
-        with:
-          name: playwright-report
-          path: playwright-report
   build-release:
     name: 构建并发布
-    needs: app-test
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v6

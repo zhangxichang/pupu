@@ -52,7 +52,7 @@ def format_keystore_properties_error(properties_path: Path) -> str:
         "     keyAlias=你的 key alias\n"
         "     password=你的 keystore/key 密码\n"
         "\n"
-        "完成后重新运行 android:init。"
+        "完成后重新运行 init:android。"
     )
 
 
@@ -118,11 +118,7 @@ def normalize_release_signing_config_line(source: str, release_close: int) -> st
     if source[config_end:release_close].strip():
         return source
 
-    return (
-        source[:config_end]
-        + detect_line_ending(source)
-        + source[config_end:]
-    )
+    return source[:config_end] + detect_line_ending(source) + source[config_end:]
 
 
 def remove_misplaced_generated_signing_configs(source: str) -> str:
@@ -130,7 +126,9 @@ def remove_misplaced_generated_signing_configs(source: str) -> str:
     while True:
         android_header, _, _ = find_block(source, "android")
         try:
-            signing_header, _, signing_close = find_block(source, "signingConfigs", start)
+            signing_header, _, signing_close = find_block(
+                source, "signingConfigs", start
+            )
         except ValueError:
             return source
 

@@ -1,14 +1,14 @@
 {
-  "include": ["src", "*.ts"],
   "compilerOptions": {
     "paths": {
-      "~/*": ["./src/*"]
+      "~/*": ["./src/*"],
+      "@pupu/endpoint": ["./wasm/endpoint/pkg/endpoint_wasm.d.ts"],
+      "@pupu/sqlite-worker": ["./wasm/sqlite-worker/pkg/sqlite_worker.d.ts"]
     },
     "target": "esnext",
     "module": "esnext",
+    "types": ["node"],
     "lib": ["ESNext", "DOM", "DOM.AsyncIterable"],
-    "jsx": "preserve",
-    "jsxImportSource": "solid-js",
     "noEmit": true,
     "moduleResolution": "bundler",
     "moduleDetection": "force",
